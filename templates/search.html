@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Search Tool</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f6fa;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: auto;
+      background: white;
+      padding: 20px 30px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+      text-align: center;
+      color: #2f3640;
+    }
+    input {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    button {
+      padding: 10px 15px;
+      margin-left: 8px;
+      background: #40739e;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #273c75;
+    }
+    #results, #docResults {
+      margin-top: 20px;
+    }
+    .result-card {
+      background: #f1f2f6;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      border-left: 5px solid #40739e;
+      cursor: pointer;
+    }
+    .result-card:hover {
+      background: #e1e2e6;
+    }
+    .score {
+      color: #718093;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>📄 PDF Search Tool</h2>
+
+    <div style="text-align:center; margin-bottom: 20px;">
+      <input type="text" id="docQuery" placeholder="🔎 Search for a document by name" onkeypress="if(event.key==='Enter') searchDocs()">
+      <button onclick="searchDocs()">Search Docs</button>
+    </div>
+
+    <h3>Matching Documents:</h3>
+    <div id="results"></div>
+
+    <div id="insideSearch" style="display:none; margin-top:30px;">
+      <h3>🔍 Search inside: <span id="selectedDocName"></span></h3>
+      <div style="text-align:center; margin-bottom: 20px;">
+        <input type="text" id="insideQuery" placeholder="Search inside this document" onkeypress="if(event.key==='Enter') searchInsideDoc()">
+        <button onclick="searchInsideDoc()">Search</button>
+      </div>
+      <div id="docResults"></div>
+    </div>
+  </div>
+
+  <script>
+    let selectedDocId = null;
+
+    async function searchDocs() {
+      let query = document.getElementById("docQuery").value;
+      let resultsDiv = document.getElementById("results");
+      resultsDiv.innerHTML = "<p>Searching documents...</p>";
+
+      let res = await fetch(`/search_docs_by_name?query=${encodeURIComponent(query)}`);
+      let data = await res.json();
+
+      resultsDiv.innerHTML = "";
+
+      if (!data.results || data.results.length === 0) {
+        resultsDiv.innerHTML = "<p>No documents found.</p>";
+        return;
+      }
+
+      data.results.forEach(r => {
+        resultsDiv.innerHTML += `
+          <div class="result-card" onclick="selectDocument(${r.id}, '${r.title}')">
+            <b>${r.title}</b><br>
+            <span class="score">Doc ID: ${r.id} | Relevance: ${r.score.toFixed(3)}</span>
+          </div>`;
+      });
+    }
+
+    function selectDocument(docId, title) {
+      selectedDocId = docId;
+      document.getElementById("insideSearch").style.display = "block";
+      document.getElementById("selectedDocName").textContent = title;
+      document.getElementById("docResults").innerHTML = "";
+    }
+
+    async function searchInsideDoc() {
+      if (!selectedDocId) return;
+
+      let query = document.getElementById("insideQuery").value;
+      let resultsDiv = document.getElementById("docResults");
+      resultsDiv.innerHTML = "<p>Searching inside document...</p>";
+
+      let res = await fetch(`/search_inside_doc?doc_id=${selectedDocId}&query=${encodeURIComponent(query)}`);
+      let data = await res.json();
+
+      resultsDiv.innerHTML = "";
+
+      if (!data.results || data.results.length === 0) {
+        resultsDiv.innerHTML = "<p>No results found in this document.</p>";
+        return;
+      }
+
+      data.results.forEach(r => {
+        resultsDiv.innerHTML += `
+          <div class="result-card">
+            <p>${r.content}</p>
+            <span class="score">Relevance Score: ${r.score.toFixed(3)}</span>
+          </div>`;
+      });
+    }
+  </script>
+
+</body>
+</html>
